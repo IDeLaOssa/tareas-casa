@@ -48,7 +48,7 @@ input,select{min-height:44px;border:1.5px solid var(--line);border-radius:14px;p
 #login .msg:empty{display:none}
 #login .out{margin-top:10px;background:transparent;text-decoration:underline;color:var(--dark)}
 </style>
-<div id="login">
+<div id="login" hidden>
   <div class="card">
     <h1>Tareas de casa</h1>
     <p>Entra con tu cuenta de Google para ver las tareas de la familia.</p>
@@ -635,7 +635,7 @@ document.addEventListener('click',async e=>{
   if(a==='rmPhoto')await w(db.doc('members/'+id).update({photo:''}));
   if(a==='delMem'&&armed(b))await w(db.doc('members/'+id).delete());
   if(a==='delEx'&&armed(b))await w(db.doc('extras/'+id).delete());
-  if(a==='signOut'){firebase.auth().signOut();return}
+  if(a==='signOut'){try{localStorage.setItem('casa.otra','1')}catch(x){}firebase.auth().signOut();return}
   if(a==='exportAll'){const out={app:'tareas-casa',version:1,data:{}};try{for(const c of COLS){const q=await db.collection(c).get();out.data[c]={};q.docs.forEach(d=>out.data[c][d.id]=d.data())}
     saveFile('copia-tareas-casa-'+today()+'.json',JSON.stringify(out),'application/json');toast('Copia descargada.')}catch(x){toast('No se ha podido crear la copia.')}return}
   if(a==='saveStart'){const v=$('#startIn').value;if(!v)return;if(await w(S.config?db.doc('config/main').update({start:v}):db.doc('config/main').set({start:v})))toast('Fecha guardada.')}
@@ -745,15 +745,17 @@ db=firebase.firestore();
 try{db.settings({ignoreUndefinedProperties:true})}catch(x){}
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 const auth=firebase.auth();
-const prov=new firebase.auth.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+try{auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{})}catch(x){}
+const prov=new firebase.auth.GoogleAuthProvider();
+try{if(localStorage.getItem('casa.otra'))prov.setCustomParameters({prompt:'select_account'})}catch(x){}
 $('#gIn').addEventListener('click',async()=>{$('#loginMsg').textContent='';try{await auth.signInWithPopup(prov)}catch(x){
   if(x&&(x.code==='auth/popup-blocked'||x.code==='auth/operation-not-supported-in-this-environment'))auth.signInWithRedirect(prov);
   else if(!(x&&x.code==='auth/popup-closed-by-user'||x&&x.code==='auth/cancelled-popup-request'))$('#loginMsg').textContent='No se ha podido entrar ('+(x&&x.code||'error')+'). Prueba otra vez.'}});
-$('#gOut').addEventListener('click',()=>{auth.signOut()});
+$('#gOut').addEventListener('click',()=>{try{localStorage.setItem('casa.otra','1')}catch(x){}auth.signOut().then(()=>location.reload())});
 auth.getRedirectResult().catch(()=>{});
 auth.onAuthStateChanged(u=>{user=u;
   if(!u){if(started){location.reload();return}$('#login').hidden=false;$('#gIn').hidden=false;$('#gOut').hidden=true;$('#loginMsg').textContent='';return}
-  $('#login').hidden=true;startData();render()});
+  try{localStorage.removeItem('casa.otra')}catch(x){}$('#login').hidden=true;startData();render()});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
